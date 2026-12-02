@@ -1,6 +1,6 @@
 pkgname=sing-box-beta
 _pkgname=sing-box
-pkgver=1.15.0alpha.15
+pkgver=1.15.0alpha.16
 _pkgver=$(echo "${pkgver}" | sed 's/\([0-9]\+\.[0-9]\+.[0-9]\+\)\(alpha\|beta\|rc\)/\1-\2/')
 pkgrel=1
 pkgdesc='The universal proxy platform'
@@ -16,7 +16,7 @@ source=(
     "${_pkgname}.tmpfiles"
     "${_pkgname}.sysusers"
 )
-sha256sums=('c48d10835b222d61ff45e0d857b6b811c390682d2a2f88850cdafaffb75ef04f'
+sha256sums=('29c8a919ce85529ae8ee9e3d89faa9b9d6d4d7d1a0216fc4f754c48050c6fa8a'
             'ed70898b516eff7a545666fa0efc2e02c0a34baaf94493e1dc6f416eb11b7164'
             '8b4a8077e01f7eb16b5de451aba24fb0163f5ec5fe507bb6a717d645cab80b98'
             '0d0631619b6f680b9a80b9a8f65c7a30f2565e80279182f63c77854051c5d473')
