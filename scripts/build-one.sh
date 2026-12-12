@@ -26,6 +26,10 @@ BUILDDIR=$builddir
 MAKEFLAGS="-j$(nproc)"
 NPROC=$(nproc)
 PACKAGER="$(gpg --show-keys --with-colons aliothlab.asc | awk -F: '/^uid:/{print $10; exit}')"
+EOF
+
+install -dm755 /etc/makepkg.conf.d
+cat >/etc/makepkg.conf.d/zz-prefix-map.conf <<EOF
 CFLAGS+=" -ffile-prefix-map=$builddir/$pkgbase/src=/usr/src/debug/$pkgbase"
 CXXFLAGS+=" -ffile-prefix-map=$builddir/$pkgbase/src=/usr/src/debug/$pkgbase"
 RUSTFLAGS+=" --remap-path-prefix=$builddir/$pkgbase/src=/usr/src/debug/$pkgbase"
