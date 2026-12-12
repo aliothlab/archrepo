@@ -10,6 +10,7 @@ depends=('glibc' 'libgcc')
 makedepends=('git' 'cargo' 'clang' 'cmake')
 provides=("${_pkgname}=${pkgver%%.r*}")
 conflicts=("${_pkgname}")
+options=('!debug')
 source=("git+https://github.com/shadowsocks/shadowsocks-rust.git"
         'shadowsocks-rust-local@.service'
         'shadowsocks-rust-server@.service'
