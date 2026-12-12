@@ -1,6 +1,6 @@
 pkgname=shadowsocks-rust-git
 _pkgname=shadowsocks-rust
-pkgver=1.25.0.r0.g0000000
+pkgver=1.25.0.r72.g5ba1f03
 pkgrel=1
 pkgdesc='shadowsocks-rust (git)'
 arch=('x86_64')
