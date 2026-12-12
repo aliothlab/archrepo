@@ -1,0 +1,3 @@
+d /etc/shadowsocks-rust              0755 root root     -
+z /etc/shadowsocks-rust/local*.json  0640 root ss-local  -
+z /etc/shadowsocks-rust/server*.json 0640 root ss-server -

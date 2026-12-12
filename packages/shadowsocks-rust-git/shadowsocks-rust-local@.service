@@ -1,0 +1,27 @@
+[Unit]
+Description=shadowsocks-rust local (%i)
+Documentation=https://github.com/shadowsocks/shadowsocks-rust
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ss-local
+Group=ss-local
+ExecStart=/usr/bin/sslocal --log-without-time -c /etc/shadowsocks-rust/local-%i.json
+ExecReload=/usr/bin/kill -USR1 $MAINPID
+CapabilityBoundingSet=CAP_NET_RAW
+AmbientCapabilities=CAP_NET_RAW
+NoNewPrivileges=true
+
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+LimitNOFILE=1048576
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

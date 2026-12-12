@@ -1,0 +1,27 @@
+[Unit]
+Description=shadowsocks-rust server (%i)
+Documentation=https://github.com/shadowsocks/shadowsocks-rust
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ss-server
+Group=ss-server
+ExecStart=/usr/bin/ssserver --log-without-time -c /etc/shadowsocks-rust/server-%i.json
+
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=true
+
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+LimitNOFILE=1048576
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

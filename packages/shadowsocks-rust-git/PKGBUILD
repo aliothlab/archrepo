@@ -1,0 +1,54 @@
+pkgname=shadowsocks-rust-git
+_pkgname=shadowsocks-rust
+pkgver=1.25.0.r0.g0000000
+pkgrel=1
+pkgdesc='shadowsocks-rust (git)'
+arch=('x86_64')
+url='https://github.com/shadowsocks/shadowsocks-rust'
+license=('MIT')
+depends=('glibc' 'libgcc')
+makedepends=('git' 'cargo' 'clang' 'cmake')
+provides=("${_pkgname}=${pkgver%%.r*}")
+conflicts=("${_pkgname}")
+source=("git+https://github.com/shadowsocks/shadowsocks-rust.git"
+        'shadowsocks-rust-local@.service'
+        'shadowsocks-rust-server@.service'
+        'shadowsocks-rust.sysusers'
+        'shadowsocks-rust.tmpfiles')
+sha256sums=('SKIP'
+            'cf22b7d2646b4333860e85141dbd008d92c6c18ab0148e6c068085e1dc0d7915'
+            'cbf5017528c2b894f077821da16874d76c449fb2cad483e731eff89d223ec616'
+            'a0f193f3b3bb78a7182150dd46ed446c5dc65ae727ed4504d5589a61869794b3'
+            '9feedce5c5ca22509c68d21dbe9b004c7c4345f8333163a15c7c02a39ea6891b')
+
+_features='server,local-redir,aead-cipher-2022,multi-threaded,logging'
+
+pkgver() {
+  cd "${_pkgname}"
+  git describe --long --tags --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+}
+
+prepare() {
+  cd "${_pkgname}"
+  export CARGO_HOME="${srcdir}/cargo"
+  cargo fetch --locked --target host-tuple
+}
+
+build() {
+  cd "${_pkgname}"
+  export CARGO_HOME="${srcdir}/cargo"
+  export CARGO_PROFILE_RELEASE_LTO=true
+  export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
+  cargo build --release --frozen --no-default-features \
+    --features "${_features}" --bin sslocal --bin ssserver
+}
+
+package() {
+  cd "${_pkgname}"
+  install -Dm755 target/release/{sslocal,ssserver} -t "${pkgdir}/usr/bin/"
+  install -Dm644 "${srcdir}"/shadowsocks-rust-{local,server}@.service \
+    -t "${pkgdir}/usr/lib/systemd/system/"
+  install -Dm644 "${srcdir}/shadowsocks-rust.sysusers" "${pkgdir}/usr/lib/sysusers.d/${_pkgname}.conf"
+  install -Dm644 "${srcdir}/shadowsocks-rust.tmpfiles" "${pkgdir}/usr/lib/tmpfiles.d/${_pkgname}.conf"
+  install -Dm644 LICENSE -t "${pkgdir}/usr/share/licenses/${pkgname}/"
+}
