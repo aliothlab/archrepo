@@ -8,7 +8,7 @@ Wants=network-online.target
 Type=simple
 User=ss-server
 Group=ss-server
-ExecStart=/usr/bin/ssserver --log-without-time -c /etc/shadowsocks-rust/server-%i.json
+ExecStart=/usr/bin/ssserver --log-without-time -c /etc/shadowsocks-rust/server.json
 
 CapabilityBoundingSet=
 AmbientCapabilities=
