@@ -17,7 +17,7 @@ source=("git+https://github.com/shadowsocks/shadowsocks-rust.git"
         'shadowsocks-rust.sysusers'
         'shadowsocks-rust.tmpfiles')
 sha256sums=('SKIP'
-            '40cca0b6abf2fe6a39f4f93321b76fa1382a708030a34da0d292e5973196e438'
+            'b158b5398e99597dd802817012c8eb80c4b1349fb6087abfce7e84279e2d2ca3'
             'e2a838c4b4e58af82f2e424e3d2a93f10dc0e663779f3a9569b7500926b9819d'
             'a0f193f3b3bb78a7182150dd46ed446c5dc65ae727ed4504d5589a61869794b3'
             '6c212ffd840dfba74fe1ca89944a944c812a264e4bc4d8580b040a2f49513528')
