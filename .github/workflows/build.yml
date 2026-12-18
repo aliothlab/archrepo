@@ -14,7 +14,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: repository
@@ -22,12 +22,13 @@ concurrency:
 env:
   REPO: aliothlab
   TAG: x86_64
-  GH_TOKEN: ${{ github.token }}
 
 jobs:
   plan:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
+    env:
+      GH_TOKEN: ${{ github.token }}
     outputs:
       packages: ${{ steps.plan.outputs.packages }}
       stale: ${{ steps.plan.outputs.stale }}
@@ -36,7 +37,9 @@ jobs:
           pacman -Syu --noconfirm --needed git github-cli jq nvchecker pyalpm
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@v7
-      - run: gh release download "$TAG" --dir out --pattern "$REPO.db" || true
+        with:
+          persist-credentials: false
+      - run: gh release download "$TAG" --dir out --pattern "$REPO.db" --pattern "$REPO.nvchecker.json" || true
       - id: plan
         run: scripts/plan.sh
         env:
@@ -56,12 +59,17 @@ jobs:
         package: ${{ fromJSON(needs.plan.outputs.packages) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/cache@v6
         with:
           path: srcdest
           key: srcdest-${{ matrix.package.pkgbase }}-${{ github.run_id }}
           restore-keys: srcdest-${{ matrix.package.pkgbase }}-
-      - run: scripts/build-one.sh '${{ matrix.package.pkgbase }}' '${{ matrix.package.pkgver }}'
+      - run: scripts/build-one.sh "$PKGBASE" "$VER"
+        env:
+          PKGBASE: ${{ matrix.package.pkgbase }}
+          VER: ${{ matrix.package.ver }}
       - uses: actions/upload-artifact@v7
         with:
           name: build-${{ matrix.package.pkgbase }}
@@ -76,9 +84,13 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.packages != '[]' || needs.plan.outputs.stale != '') }}
     runs-on: ubuntu-latest
     container: archlinux:base-devel
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - run: |
-          pacman -Syu --noconfirm --needed git github-cli
+          pacman -Syu --noconfirm --needed git github-cli jq nvchecker
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@v7
       - if: needs.plan.outputs.packages != '[]'
@@ -86,9 +98,10 @@ jobs:
         with:
           pattern: build-*
           merge-multiple: true
-      - run: gh release download "$TAG" --dir out --pattern "$REPO.db" --pattern "$REPO.files" || true
+      - run: gh release download "$TAG" --dir out --pattern "$REPO.db" --pattern "$REPO.files" --pattern "$REPO.nvchecker.json" || true
       - run: scripts/publish.sh
         env:
+          PACKAGES: ${{ needs.plan.outputs.packages }}
           STALE: ${{ needs.plan.outputs.stale }}
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
