@@ -22,7 +22,7 @@ _submodules=(
 
 pkgname=cloudcompare-git
 pkgver=r5492.8c5b9e8
-pkgrel=1
+pkgrel=2
 pkgdesc='3D point cloud and triangular mesh processing software (Qt 6, git version)'
 arch=('x86_64')
 url='https://www.cloudcompare.org'
@@ -55,7 +55,6 @@ depends=(
   'libgomp'        # PoissonRecon OpenMP
   'libstdc++'
   'onetbb'         # CCCORELIB_USE_TBB
-  'opencascade'    # qStepCADImport
   'opencv'         # q3DMASC
   'qt6-base'
   'qt6-svg'        # dlopened qsvg image plugin, no DT_NEEDED
@@ -201,10 +200,6 @@ build() {
     -DPLUGIN_IO_QDRACO=ON                 # draco
     -DPLUGIN_IO_QPHOTOSCAN=ON             # quazip-qt6 (prepare() swaps out extern/quazip)
     -DPLUGIN-3rdParty_MESH_IO=ON          # assimp (prepare() swaps out extern/assimp)
-    -DPLUGIN_IO_QSTEP=ON                  # opencascade
-    -DOPENCASCADE_INC_DIR=/usr/include/opencascade
-    -DOPENCASCADE_LIB_DIR=/usr/lib
-    -DOPENCASCADE_78_OR_NEWER=ON
 
     # qLASIO
     -DPLUGIN_IO_QLAS=ON                   # laszip
@@ -275,6 +270,7 @@ build() {
     # I/O plugins
     -DPLUGIN_IO_QFBX=OFF                  # .fbx              (FBX SDK, non-redistributable)
     -DPLUGIN_IO_QRDB=OFF                  # Riegl .rdbx       (Riegl closed SDK)
+    -DPLUGIN_IO_QSTEP=OFF                 # STEP CAD          (opencascade pulls in vtk, tcl, tk: ~575 MiB)
     -DPLUGIN_IO_QPDAL=OFF                 # deprecated upstream, superseded by qLASIO
 
     # standard plugins
