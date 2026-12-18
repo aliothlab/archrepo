@@ -6,14 +6,17 @@ _submodules=(
   "$_cccorelib::CCCoreLib"
   'libs/CCAppCommon/QDarkStyleSheet::QDarkStyleSheet'
   'libs/qPCP::qPCP'
-  'plugins/core/IO/MeshIO::MeshIO' # plugin off, but IO/CMakeLists.txt:1 adds it unconditionally
+  'plugins/core/IO/MeshIO::MeshIO' # its extern/assimp is left out: prepare() links the system assimp
   'plugins/core/IO/qE57IO/extern/libE57Format::libE57Format'
   'plugins/core/Standard/q3DMASC::q3DMASC'
-  'plugins/core/Standard/qCanupo/contrib/dlib::dlib'
   'plugins/core/Standard/qColorimetricSegmenter::qColorimetricSegmenter'
+  'plugins/core/Standard/qFWF::qFWF'
+  'plugins/core/Standard/qG3Point::qG3Point'
   'plugins/core/Standard/qJSonRPCPlugin::qJSonRPCPlugin'
   'plugins/core/Standard/qMPlane::mplane-plugin'
   'plugins/core/Standard/qPoissonRecon/extern/PoissonRecon::PoissonRecon'
+  'plugins/core/Standard/qSemSeg::qSemSeg'
+  'plugins/core/Standard/qTreeIso::cc-treeiso-plugin'
   'plugins/core/Standard/qVoxFall::qVoxFall'
 )
 
@@ -25,39 +28,48 @@ arch=('x86_64')
 url='https://www.cloudcompare.org'
 license=(
   'BSD-2-Clause'      # nanoflann
-  'BSD-3-Clause'      # CRC++ (libE57Format), PoissonRecon
-  'BSL-1.0'           # dlib (qCanupo), libE57Format (qE57IO)
+  'BSD-3-Clause'      # CRC++ (libE57Format), PoissonRecon, MeshIO
+  'BSL-1.0'           # libE57Format (qE57IO)
   'CC-BY-4.0'         # QDarkStyleSheet images
-  'GPL-2.0-only'      # qMPlane, qColorimetricSegmenter, qCompass, qPCV, qLASIO
-  'GPL-2.0-or-later'  # CloudCompare itself, dxflib, qCSF
+  'GPL-2.0-only'      # qMPlane, qColorimetricSegmenter, qCompass, qPCV, qLASIO, qSemSeg
+  'GPL-2.0-or-later'  # CloudCompare itself, dxflib, qCSF, qFWF, qTreeIso
   'GPL-3.0-only'      # qVoxFall
-  'GPL-3.0-or-later'  # qJSonRPC, QCustomPlot, CGAL
+  'GPL-3.0-or-later'  # qJSonRPC, QCustomPlot, CGAL, qG3Point
   'LGPL-2.0-or-later' # CCCoreLib, shapelib
   # PoissonRecon vendors Stanford's PLY reader: distribution is granted, selling is not.
   'LicenseRef-Stanford-PLY'
-  'MIT'               # CCCoreLib (parts), QDarkStyleSheet, normals_Hough
+  'MIT'               # CCCoreLib (parts), QDarkStyleSheet, normals_Hough, ONNX Runtime C API headers (qSemSeg)
   'Qhull'             # qHPR
 )
 depends=(
+  'assimp'         # MeshIO (glTF/COLLADA/IFC)
+  'dlib'           # qCanupo
+  'draco'          # qDracoIO
   'ffmpeg'         # qAnimation
+  'gdal'           # OPTION_USE_GDAL
   'glibc'
   'gmp'            # linked in through CGAL::CGAL
   'hicolor-icon-theme'
-  'laszip'         # qLASIO
+  'laszip'         # qLASIO, qFWF
   'libgcc'
   'libgomp'        # PoissonRecon OpenMP
   'libstdc++'
   'onetbb'         # CCCORELIB_USE_TBB
+  'opencascade'    # qStepCADImport
   'opencv'         # q3DMASC
   'qt6-base'
   'qt6-svg'        # dlopened qsvg image plugin, no DT_NEEDED
   'qt6-websockets' # qJSonRPC
+  'quazip-qt6'     # qPhotoscanIO
   'xerces-c'       # vendored libE57Format (qE57IO)
+)
+optdepends=(
+  'onnxruntime-cpu: qSemSeg (dlopened at run time)'
 )
 makedepends=(
   'cgal'      # header-only
   'cmake'
-  'eigen'     # CC_USE_EIGEN, qHoughNormals
+  'eigen'     # CC_USE_EIGEN, qHoughNormals, qG3Point, qFWF, qTreeIso
   'git'
   'libglvnd'  # find_package(OpenGL REQUIRED) in qPCV
   'ninja'
@@ -74,14 +86,20 @@ source=("$_repo::git+https://github.com/CloudCompare/CloudCompare.git"
         'MeshIO::git+https://github.com/CloudCompare/MeshIO.git'
         'libE57Format::git+https://github.com/asmaloney/libE57Format.git'
         'q3DMASC::git+https://github.com/dgirardeau/q3DMASC.git'
-        'dlib::git+https://github.com/davisking/dlib.git'
         'qColorimetricSegmenter::git+https://github.com/CloudCompare/qColorimetricSegmenter.git'
+        'qFWF::git+https://github.com/dgirardeau/qFWF.git'
+        'qG3Point::git+https://github.com/p-leroy/qG3Point.git'
         'qJSonRPCPlugin::git+https://github.com/CloudCompare/qJSonRPCPlugin.git'
         'mplane-plugin::git+https://github.com/hvs-ait/mplane-plugin.git'
         'PoissonRecon::git+https://github.com/cloudcompare/PoissonRecon.git'
+        'qSemSeg::git+https://github.com/DanielRoncelli/qSemSeg.git'
+        'cc-treeiso-plugin::git+https://github.com/truebelief/cc-treeiso-plugin.git'
         'qVoxFall::git+https://github.com/farmakis/qVoxFall.git'
         CloudCompare.desktop)
 sha256sums=('SKIP'
+            'SKIP'
+            'SKIP'
+            'SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -122,9 +140,27 @@ prepare() {
   sed -i 's/^\(\s*\)format\.setStencilBufferSize(0);/&\n\1format.setRenderableType(QSurfaceFormat::OpenGL);/' \
     "$_repo/libs/CCAppCommon/src/ccApplicationBase.cpp"
 
-  # FindLASzip adds a nonexistent ${LASZIP_INCLUDE_DIR}/laszip include dir, which CMake rejects
+  # FindLASzip adds a nonexistent ${LASZIP_INCLUDE_DIR}/laszip include dir, which CMake rejects.
+  # qFWF ships an identical copy.
   sed -i '/\${LASZIP_INCLUDE_DIR}\/laszip[[:space:]]*$/d' \
-    "$_repo/plugins/core/IO/qLASIO/cmake/FindLASzip.cmake"
+    "$_repo/plugins/core/IO/qLASIO/cmake/FindLASzip.cmake" \
+    "$_repo/plugins/core/Standard/qFWF/cmake/FindLASzip.cmake"
+
+  # Upstream always builds these from vendored third-party submodules, with no switch
+  # for a system copy. Link the Arch packages instead.
+  # qCanupo: dlib
+  sed -i 's|^\(\s*\)add_subdirectory( contrib/dlib )|\1find_package( dlib REQUIRED )|' \
+    "$_repo/plugins/core/Standard/qCanupo/CMakeLists.txt"
+  # qPhotoscanIO: quazip (the system headers sit one directory deeper)
+  sed -i 's|^\(\s*\)add_subdirectory( extern/quazip EXCLUDE_FROM_ALL )|\1find_package( QuaZip-Qt6 REQUIRED )|' \
+    "$_repo/plugins/core/IO/qPhotoscanIO/CMakeLists.txt"
+  sed -i 's|#include <\(quazip\(file\)\?\.h\)>|#include <quazip/\1>|' \
+    "$_repo/plugins/core/IO/qPhotoscanIO/src/PhotoScanFilter.cpp"
+  # MeshIO: assimp
+  sed -i -e '/include_directories( BEFORE extern\/assimp\/include )/d' \
+    -e 's|^\(\s*\)add_subdirectory( extern/assimp EXCLUDE_FROM_ALL )|\1find_package( assimp REQUIRED )|' \
+    -e 's|target_link_libraries( ${PROJECT_NAME} assimp )|target_link_libraries( ${PROJECT_NAME} assimp::assimp )|' \
+    "$_repo/plugins/core/IO/MeshIO/CMakeLists.txt"
 }
 
 build() {
@@ -143,8 +179,9 @@ build() {
     # core libraries
     -DCC_USE_EIGEN=ON                     # Umeyama solver in "Align (point pairs picking)"
     -DEIGEN_ROOT_DIR=/usr/include/eigen3
-    -DOPTION_USE_DXF_LIB=ON               # DXF r/w, vendored dxflib
-    -DOPTION_USE_SHAPE_LIB=ON             # SHP r/w, vendored shapelib; also qFacets export
+    -DOPTION_USE_DXF_LIB=ON               # DXF r/w, in-tree dxflib (no Arch package)
+    -DOPTION_USE_SHAPE_LIB=ON             # SHP r/w, in-tree shapelib (Arch's ships no CMake config)
+    -DOPTION_USE_GDAL=ON                  # gdal: raster DEM import, Rasterize "Generate raster", GDAL contours
 
     # CCCoreLib
     -DCCCORELIB_SHARED=ON
@@ -159,6 +196,15 @@ build() {
     -DPLUGIN_IO_QADDITIONAL=ON
     -DPLUGIN_IO_QCORE=ON
     -DPLUGIN_IO_QCSV_MATRIX=ON
+
+    # I/O plugins - with a dependency
+    -DPLUGIN_IO_QDRACO=ON                 # draco
+    -DPLUGIN_IO_QPHOTOSCAN=ON             # quazip-qt6 (prepare() swaps out extern/quazip)
+    -DPLUGIN-3rdParty_MESH_IO=ON          # assimp (prepare() swaps out extern/assimp)
+    -DPLUGIN_IO_QSTEP=ON                  # opencascade
+    -DOPENCASCADE_INC_DIR=/usr/include/opencascade
+    -DOPENCASCADE_LIB_DIR=/usr/lib
+    -DOPENCASCADE_78_OR_NEWER=ON
 
     # qLASIO
     -DPLUGIN_IO_QLAS=ON                   # laszip
@@ -194,6 +240,12 @@ build() {
     -DPLUGIN_STANDARD_QVOXFALL=ON
     -DPLUGIN_STANDARD_QMPLANE=ON
     -DCOMPILE_QMPLANE_PLUGIN_TESTS=OFF
+    -DPLUGIN_STANDARD_QSEMSEG=ON          # onnxruntime is dlopened at run time, optdepends
+    -DPLUGIN_STANDARD_QTREEISO=ON         # eigen
+    -DPLUGIN_G3POINT=ON                   # eigen
+    -DG3POINT_EXPORT_ARRAYS_FOR_DEBUG=OFF
+    -DUSE_OPEN3D_WITH_G3POINT=OFF         # open3d is not in the Arch repos
+    -DINSTALL_QFWF_PLUGIN=ON              # laszip, eigen
 
     # standard plugins - with a dependency
     -DPLUGIN_STANDARD_3DMASC=ON           # opencv (ML module)
@@ -202,24 +254,9 @@ build() {
     -DPLUGIN_STANDARD_QPOISSON_RECON=ON   # vendored PoissonRecon
     -DPOISSON_RECON_WITH_OPEN_MP=ON       # libgomp
 
-    # qCanupo + vendored dlib (NO_GUI_SUPPORT/USE_CUDA are already FORCEd by qCanupo)
+    # qCanupo, linked against the system dlib (prepare() swaps out contrib/dlib)
     -DPLUGIN_STANDARD_QCANUPO=ON
     -DQCANUPO_COMPILE_PRIVATE_METHODS=OFF
-    -DDLIB_ENABLE_ASSERTS=OFF
-    -DDLIB_ENABLE_STACK_TRACE=OFF
-    -DDLIB_GIF_SUPPORT=OFF
-    -DDLIB_ISO_CPP_ONLY=OFF
-    -DDLIB_JPEG_SUPPORT=OFF
-    -DDLIB_JXL_SUPPORT=OFF
-    -DDLIB_LINK_WITH_SQLITE3=OFF
-    -DDLIB_PNG_SUPPORT=OFF
-    -DDLIB_USE_BLAS=OFF
-    -DDLIB_USE_FFMPEG=OFF                 # default ON, and opencv drags ffmpeg into the chroot
-    -DDLIB_USE_LAPACK=OFF
-    -DDLIB_USE_MKL_FFT=OFF
-    -DDLIB_USE_MKL_SEQUENTIAL=OFF
-    -DDLIB_USE_MKL_WITH_TBB=OFF
-    -DDLIB_WEBP_SUPPORT=OFF
 
     # qAnimation
     -DPLUGIN_STANDARD_QANIMATION=ON
@@ -230,24 +267,24 @@ build() {
     # core
     -DBUILD_TESTING=OFF
     -DOPTION_BUILD_CCVIEWER=OFF
-    -DOPTION_SUPPORT_3DMOUSE_WITH_HIDAPI=OFF  # would vendor-build extern/hidapi
-    -DOPTION_USE_GDAL=OFF                     # drops raster DEM import, GeoTIFF export, GDAL contours
+    # hidraw nodes stay root-only: systemd's 3D-mouse uaccess rule never matches them
+    # (ID_INPUT_3D_MOUSE is only set on event* nodes), so users would need their own udev rule
+    -DOPTION_SUPPORT_3DMOUSE_WITH_HIDAPI=OFF
     -DCCCORELIB_USE_QT_CONCURRENT=OFF         # CCCoreLib forces this off anyway when USE_TBB is on
 
     # I/O plugins
-    -DPLUGIN_IO_QDRACO=OFF                # .drc              (draco)
-    -DPLUGIN_IO_QPHOTOSCAN=OFF            # Metashape .psz    (zlib)
     -DPLUGIN_IO_QFBX=OFF                  # .fbx              (FBX SDK, non-redistributable)
     -DPLUGIN_IO_QRDB=OFF                  # Riegl .rdbx       (Riegl closed SDK)
-    -DPLUGIN_IO_QSTEP=OFF                 # STEP CAD          (opencascade)
-    -DPLUGIN-3rdParty_MESH_IO=OFF         # glTF/COLLADA/IFC  (assimp)
     -DPLUGIN_IO_QPDAL=OFF                 # deprecated upstream, superseded by qLASIO
 
     # standard plugins
-    -DPLUGIN_STANDARD_QCORK=OFF           # mesh CSG          (cork + MPIR)
-    -DPLUGIN_STANDARD_QMESH_BOOLEAN=OFF   # mesh CSG          (libigl + CGAL Core)
+    -DPLUGIN_STANDARD_QCORK=OFF           # mesh CSG          (cork + MPIR, neither in the Arch repos)
+    -DPLUGIN_STANDARD_QMESH_BOOLEAN=OFF   # mesh CSG          (wants a compiled libigl library; Arch's libigl is header-only)
     -DPLUGIN_STANDARD_QPCL=OFF            # PCL wrapper       (pcl, not in the Arch repos)
     -DPLUGIN_STANDARD_QRANSAC_SD=OFF      # shape detection   (vendored RANSAC_SD, research use only)
+    # Not checked out, so these options do not exist:
+    #   cc3DFin  - vendors taskflow, spdlog, CSF-3DFin, dset (taskflow is not in the Arch repos)
+    #   qMasonry - commented out upstream (plugins/core/Standard/CMakeLists.txt)
 
     # example plugins
     -DPLUGIN_EXAMPLE_GL=OFF
@@ -276,7 +313,6 @@ package() {
   install -Dm644 "$_repo/libs/CCAppCommon/QDarkStyleSheet/LICENSE.rst" "$_licdir/QDarkStyleSheet.MIT"
   install -Dm644 "$_repo/plugins/core/IO/qE57IO/extern/libE57Format/LICENSE.md" "$_licdir/libE57Format.BSL-1.0"
   install -Dm644 "$_repo/plugins/core/IO/qE57IO/extern/libE57Format/extern/CRCpp/LICENSE" "$_licdir/CRCpp.BSD-3-Clause"
-  install -Dm644 "$_repo/plugins/core/Standard/qCanupo/contrib/dlib/LICENSE.txt" "$_licdir/dlib.BSL-1.0"
   install -Dm644 "$_repo/plugins/core/Standard/qHoughNormals/extern/normals_Hough/normals_Hough/LICENSE" "$_licdir/normals_Hough.MIT"
   local _pr="$_repo/plugins/core/Standard/qPoissonRecon/extern/PoissonRecon/Src"
   sed -n '/^Copyright (c) 2006/,/^DAMAGE\.$/p' "$_pr/Allocator.h" \
