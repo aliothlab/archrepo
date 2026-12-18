@@ -1,0 +1,4 @@
+[meshlab-git]
+source = "git"
+git = "https://github.com/cnr-isti-vclab/meshlab.git"
+use_commit = true

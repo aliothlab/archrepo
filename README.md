@@ -41,17 +41,18 @@ Then `pacman -Syu`.
 `.github/workflows/build.yml` runs at 21:00 UTC as three stages, all inside
 `archlinux:base-devel`:
 
-1. `plan` downloads the current database, runs `nvchecker` for every package that
-   ships a `.nvchecker.toml`, compares VCS packages against `git ls-remote`, and
-   emits whatever is out of date as a job matrix;
+1. `plan` runs `nvchecker` over every `.nvchecker.toml` and uses `nvcmp` against
+   `aliothlab.nvchecker.json` on the release, the versions last published, to
+   emit what changed upstream, or is missing from the database, as a job matrix;
 2. `build` takes one job per package, in parallel. Each job is a fresh container
    holding nothing but `base-devel` and that package's `makedepends`, so an
    undeclared dependency fails the build instead of being borrowed from the
    package built before it. A package that embeds the build path is rejected;
 3. `publish` signs the artifacts, folds them into the database with
-   `repo-add --include-sigs`, drops pkgbases removed from `packages/`, uploads
-   them, deletes release assets the database no longer lists, and commits the
-   `pkgver`/checksum changes back.
+   `repo-add --include-sigs`, drops pkgbases removed from `packages/`, records
+   the published versions with `nvtake`, uploads all of it, deletes release
+   assets the database no longer lists, and commits the `pkgver`/checksum
+   changes back.
 
 `makepkg.conf` is only told where to put things and how much parallelism it has.
 `debug`, `lto` and `strip` keep their Arch defaults; a package that needs
@@ -73,6 +74,7 @@ becomes the `PACKAGER` field of every package; it needs no deliverable mailbox.
 ## Adding a package
 
 Create `packages/<pkgbase>/` with the `PKGBUILD` and any local sources it
-installs. For non-VCS packages add a `.nvchecker.toml` whose section name
-matches the pkgbase — `pkgctl version setup` generates a starting point.
+installs, plus a `.nvchecker.toml` whose section name matches the pkgbase —
+`pkgctl version setup` generates a starting point. For a VCS package use
+`source = "git"` with `use_commit = true`.
 Everything else is automatic.

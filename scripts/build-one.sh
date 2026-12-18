@@ -38,7 +38,8 @@ EOF
 cd "packages/$pkgbase"
 
 cur=$(. ./PKGBUILD; printf '%s' "$pkgver")
-if [[ -n $newver && $newver != "$cur" ]]; then
+# A VCS package's new version is a commit; its pkgver() derives pkgver itself.
+if [[ -n $newver && $newver != "$cur" ]] && ! (. ./PKGBUILD; declare -F pkgver >/dev/null); then
 	asb sed -i "s/^pkgver=.*/pkgver=$newver/;s/^pkgrel=.*/pkgrel=1/" PKGBUILD
 	asb updpkgsums
 fi

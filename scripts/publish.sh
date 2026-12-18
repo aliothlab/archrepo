@@ -36,8 +36,8 @@ rm -f "$REPO.db.sig" "$REPO.files.sig"
 # repo-add never removes, so a split package a rebuild stops producing (a
 # -debug after !debug) lingers; clear rebuilt pkgbases before re-adding them,
 # and drop pkgbases deleted from packages/ outright.
-mapfile -t bases < <(for f in "${pkgs[@]}"; do bsdtar -xOf "$f" .PKGINFO; done | awk '$1 == "pkgbase" { print $3 }')
-bases+=("${stale[@]}")
+mapfile -t built < <(for f in "${pkgs[@]}"; do bsdtar -xOf "$f" .PKGINFO; done | awk '$1 == "pkgbase" { print $3 }' | sort -u)
+bases=("${built[@]}" "${stale[@]}")
 old=()
 [[ -f $db ]] && mapfile -t old < <(bsdtar -xOf "$db" '*/desc' |
 	awk -v b=" ${bases[*]} " '/^%NAME%$/ { getline; n = $0 } /^%BASE%$/ { getline; if (index(b, " " $0 " ")) print n }')
@@ -52,17 +52,26 @@ mv -f "$files.sig" "$REPO.files.sig"
 mv -f "$db" "$REPO.db"
 mv -f "$files" "$REPO.files"
 
+# Record what was published, so the next plan only rebuilds on newer upstream.
+ver=$REPO.nvchecker.json
+mapfile -t take < <(jq -r --arg b " ${built[*]} " \
+	'.[] | .pkgbase as $p | select(.ver != "" and ($b | contains(" " + $p + " "))) | "\($p)=\(.ver)"' <<<"${PACKAGES:-[]}")
+if ((${#take[@]})); then
+	printf '[__config__]\noldver = "%s"\nnewver = "%s"\n' "$PWD/$ver" "$PWD/new.json" >nvtake.toml
+	nvtake -c nvtake.toml "${take[@]}"
+fi
+
 gh release view "$TAG" >/dev/null 2>&1 ||
 	gh release create "$TAG" --title "$REPO ($TAG)" --notes 'pacman repository, updated by CI.'
-gh release upload "$TAG" --clobber \
-	"${pkgs[@]}" "${pkgs[@]/%/.sig}" \
-	"$REPO.db" "$REPO.db.sig" "$REPO.files" "$REPO.files.sig"
+meta=("$REPO.db" "$REPO.db.sig" "$REPO.files" "$REPO.files.sig")
+[[ ! -f $ver ]] || meta+=("$ver")
+gh release upload "$TAG" --clobber "${pkgs[@]}" "${pkgs[@]/%/.sig}" "${meta[@]}"
 
 # The database is the only record of what the repository still offers; anything
 # else on the release is a superseded build.
 mapfile -t keep < <(bsdtar -xOf "$REPO.db" '*/desc' |
 	awk '/^%FILENAME%$/ { getline; print; print $0 ".sig" }')
-keep+=("$REPO.db" "$REPO.db.sig" "$REPO.files" "$REPO.files.sig")
+keep+=("${meta[@]}")
 gh release view "$TAG" --json assets -q '.assets[].name' | while read -r asset; do
 	[[ " ${keep[*]} " == *" $asset "* ]] || gh release delete-asset "$TAG" "$asset" --yes
 done

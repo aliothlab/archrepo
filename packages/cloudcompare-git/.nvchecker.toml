@@ -1,0 +1,4 @@
+[cloudcompare-git]
+source = "git"
+git = "https://github.com/CloudCompare/CloudCompare.git"
+use_commit = true
