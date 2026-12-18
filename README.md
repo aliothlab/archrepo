@@ -7,8 +7,8 @@ Packages and the database live in the `x86_64` release of this repository.
 | --- | --- |
 | `auth-thu` | [z4yx/GoAuthing](https://github.com/z4yx/GoAuthing) |
 | `cloudcompare-git` | [CloudCompare/CloudCompare](https://github.com/CloudCompare/CloudCompare) |
-| `honk` | [daeuniverse/honk](https://github.com/daeuniverse/honk) |
 | `meshlab-git` | [cnr-isti-vclab/meshlab](https://github.com/cnr-isti-vclab/meshlab) |
+| `shadowsocks-rust-git` | [shadowsocks/shadowsocks-rust](https://github.com/shadowsocks/shadowsocks-rust) |
 | `sing-box-beta` | [SagerNet/sing-box](https://github.com/SagerNet/sing-box) |
 
 ## Using the repository
@@ -49,8 +49,9 @@ Then `pacman -Syu`.
    undeclared dependency fails the build instead of being borrowed from the
    package built before it. A package that embeds the build path is rejected;
 3. `publish` signs the artifacts, folds them into the database with
-   `repo-add --include-sigs`, uploads them, deletes release assets the database
-   no longer lists, and commits the `pkgver`/checksum changes back.
+   `repo-add --include-sigs`, drops pkgbases removed from `packages/`, uploads
+   them, deletes release assets the database no longer lists, and commits the
+   `pkgver`/checksum changes back.
 
 `makepkg.conf` is only told where to put things and how much parallelism it has.
 `debug`, `lto` and `strip` keep their Arch defaults; a package that needs

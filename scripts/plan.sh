@@ -78,5 +78,15 @@ for dir in packages/*/; do
 	entries+=("$(jq -cn --arg b "$pkgbase" --arg v "$pkgver" '{pkgbase: $b, pkgver: $v}')")
 done
 
-printf 'packages=[%s]\n' "$(IFS=,; printf '%s' "${entries[*]}")" \
-	>>"${GITHUB_OUTPUT:-/dev/stdout}"
+# pkgbases the database still offers but packages/ no longer carries.
+stale=()
+if [[ -f $DB ]]; then
+	while read -r b; do
+		[[ -d packages/$b ]] || { printf 'drop: %s\n' "$b"; stale+=("$b"); }
+	done < <(bsdtar -xOf "$DB" '*/desc' | awk '/^%BASE%$/ { getline; print }' | sort -u)
+fi
+
+{
+	printf 'packages=[%s]\n' "$(IFS=,; printf '%s' "${entries[*]}")"
+	printf 'stale=%s\n' "${stale[*]}"
+} >>"${GITHUB_OUTPUT:-/dev/stdout}"

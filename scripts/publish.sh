@@ -5,12 +5,13 @@ set -euo pipefail
 
 : "${REPO:?}" "${TAG:?}" "${GPG_PRIVATE_KEY:?}"
 GPG_PASSPHRASE=${GPG_PASSPHRASE:-}
+read -ra stale <<<"${STALE:-}"
 
 shopt -s nullglob
 install -dm755 out
 cd out
 pkgs=(*.pkg.tar.zst)
-((${#pkgs[@]})) || { printf 'nothing to publish\n'; exit 0; }
+((${#pkgs[@]} + ${#stale[@]})) || { printf 'nothing to publish\n'; exit 0; }
 
 export GNUPGHOME=/tmp/gnupg
 install -dm700 "$GNUPGHOME"
@@ -33,8 +34,10 @@ if [[ -f $REPO.files ]]; then mv "$REPO.files" "$files"; fi
 rm -f "$REPO.db.sig" "$REPO.files.sig"
 
 # repo-add never removes, so a split package a rebuild stops producing (a
-# -debug after !debug) lingers; clear rebuilt pkgbases before re-adding them.
+# -debug after !debug) lingers; clear rebuilt pkgbases before re-adding them,
+# and drop pkgbases deleted from packages/ outright.
 mapfile -t bases < <(for f in "${pkgs[@]}"; do bsdtar -xOf "$f" .PKGINFO; done | awk '$1 == "pkgbase" { print $3 }')
+bases+=("${stale[@]}")
 old=()
 [[ -f $db ]] && mapfile -t old < <(bsdtar -xOf "$db" '*/desc' |
 	awk -v b=" ${bases[*]} " '/^%NAME%$/ { getline; n = $0 } /^%BASE%$/ { getline; if (index(b, " " $0 " ")) print n }')

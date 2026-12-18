@@ -30,6 +30,7 @@ jobs:
     container: archlinux:base-devel
     outputs:
       packages: ${{ steps.plan.outputs.packages }}
+      stale: ${{ steps.plan.outputs.stale }}
     steps:
       - run: |
           pacman -Syu --noconfirm --needed git github-cli jq nvchecker pyalpm
@@ -72,7 +73,7 @@ jobs:
 
   publish:
     needs: [plan, build]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.packages != '[]' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.packages != '[]' || needs.plan.outputs.stale != '') }}
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
@@ -80,13 +81,15 @@ jobs:
           pacman -Syu --noconfirm --needed git github-cli
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - if: needs.plan.outputs.packages != '[]'
+        uses: actions/download-artifact@v8
         with:
           pattern: build-*
           merge-multiple: true
       - run: gh release download "$TAG" --dir out --pattern "$REPO.db" --pattern "$REPO.files" || true
       - run: scripts/publish.sh
         env:
+          STALE: ${{ needs.plan.outputs.stale }}
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
       - name: Commit version bumps
