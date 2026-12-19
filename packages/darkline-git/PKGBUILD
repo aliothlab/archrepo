@@ -6,73 +6,59 @@ pkgdesc='Fast local PDF reader, editor and JSON CLI (Wayland-only build)'
 arch=('x86_64')
 url='https://anoma.ly/darkline/'
 license=('MIT OR Apache-2.0')
-# The binaries link only glibc and libgcc_s; the libraries below are dlopen()ed at run time.
 depends=(
-  'fontconfig'        # system-fonts: glyphs the document's own fonts lack
+  'fontconfig'
   'glibc'
   'hicolor-icon-theme'
   'libgcc'
-  'libxkbcommon'      # keymaps
-  'vulkan-icd-loader' # Rune's renderer, which falls back to the CPU without a driver
-  'wayland'           # libwayland-client, the only window backend in this build
+  'libxkbcommon'
+  'vulkan-icd-loader'
+  'wayland'
 )
 makedepends=('cargo' 'git')
 optdepends=(
-  'xdg-desktop-portal: Open/Save dialogs and printing'
-  'libpulse: sound clips embedded in documents'
-  'alsa-lib: sound clips embedded in documents without PulseAudio or PipeWire'
-  'hunspell-en_us: spell checking in form fields (or another hunspell dictionary)'
+  'xdg-desktop-portal: Open/Save dialogs, printing and opening links'
+  'xdg-utils: setting the default PDF viewer'
+  'gst-plugins-base: embedded video and long audio clips'
+  'libpulse: embedded sound clips'
+  'alsa-lib: embedded sound clips without PulseAudio'
+  'hunspell-en_us: spell checking'
+  'sane: local scanners for darkline scan'
 )
 provides=("${_pkgname}=${pkgver%%.r*}")
 conflicts=("${_pkgname}")
-# !lto: aws-lc-sys and ring (rustls, for form submission) bundle C into the Rust crates, which
-# GCC's LTO fails to link. Rust's own optimisation of the binaries is unaffected.
-options=('!debug' '!lto')
-source=("${_pkgname}::git+https://github.com/anomalyco/darkline.git#branch=dev")
-sha256sums=('SKIP')
+options=('!debug')
+source=("${_pkgname}::git+https://github.com/anomalyco/darkline.git#branch=dev"
+        'alt-tap-windows-only.patch'
+        'anomaly.darkline.desktop')
+sha256sums=('SKIP'
+            '2b06dc62d75dd66ed19c7b62338a9d465c73ecc1cfd9935ed1ae8734bfcc317f'
+            '4c104bf2fa1f1c03c30fd776a5060317e4ca02a9dfc0962879b56e549e105141')
 
-# Upstream's default is gpu,threads,fs,system-fonts,ocr-native,printing,scanner,agents,updates.
-#   updates  pacman updates the package, not the app's own updater
-#   agents   the in-window MCP socket and OpenCode WebSocket; `darkline mcp` still works
-#   scanner  eSCL/SANE scanning
-#   gpu      the optional vello page renderer, off unless READER_GPU=1 anyway
-_features='threads,fs,system-fonts,ocr-native,printing'
+_features='gpu,threads,fs,system-fonts,ocr-native,printing'
 
 pkgver() {
   cd "${_pkgname}"
-  # Only release tags: the repository also carries ios-beta-*, test-apk-* and model tags.
   git describe --long --tags --abbrev=7 --match 'v[0-9]*' | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
 }
 
 prepare() {
   cd "${_pkgname}"
-  # Rune's X11 backend is opt-in; without it rune-window builds Wayland alone. The
-  # dev-dependency in crates/rune-view keeps x11, so Cargo.lock is unchanged.
+
   sed -i 's/"wayland-csd-title", "windows-media", "x11",/"wayland-csd-title", "windows-media",/' \
     apps/desktop/Cargo.toml
   if grep -q '"x11"' apps/desktop/Cargo.toml; then
-    printf '%s\n' 'x11 is still enabled for the desktop app' >&2
+    printf '%s\n' 'x11 is still enabled' >&2
     return 1
   fi
 
-  # A lone tap of Alt opens the ≡ menu on Windows and Linux (Windows' menu-bar habit). On a
-  # Linux desktop the compositor takes the other key of Alt+Tab and of Alt-modifier shortcuts,
-  # so the app sees Alt go down and up alone and opens the menu on switching back. Keep the tap
-  # on Windows only; F10 and the ≡ button still open the menu.
-  sed -i '/^pub fn alt_tap(/,/^}/ s/KeyPlatform::current() == KeyPlatform::Mac {/KeyPlatform::current() != KeyPlatform::Windows {/' \
-    apps/desktop/src/keymap.rs
-  if ! sed -n '/^pub fn alt_tap(/,/^}/p' apps/desktop/src/keymap.rs | grep -q 'KeyPlatform::current() != KeyPlatform::Windows {'; then
-    printf '%s\n' 'the Alt-tap menu patch did not apply' >&2
-    return 1
-  fi
+  patch -Np1 -i "${srcdir}/alt-tap-windows-only.patch"
 
-  # The CLI's integration tests find the binary two directories above the test executable,
-  # which holds only for Cargo's old target/<profile>/deps layout; Arch's cargo puts test
-  # executables under target/<profile>/build/. Ask Cargo for the path instead.
+  # cargo's new build-dir layout moved test executables out of target/<profile>/deps
   sed -i 's|^    exe\.parent()\.unwrap()\.parent()\.unwrap()\.join(format!("{name}{}", std::env::consts::EXE_SUFFIX))$|    PathBuf::from(env!("CARGO_BIN_EXE_darkline"))|' \
     apps/cli/tests/it/common/mod.rs
   if ! grep -q 'CARGO_BIN_EXE_darkline' apps/cli/tests/it/common/mod.rs; then
-    printf '%s\n' 'the CLI test helper did not take the binary path fix' >&2
+    printf '%s\n' 'test helper patch failed' >&2
     return 1
   fi
 
@@ -84,9 +70,8 @@ build() {
   cd "${_pkgname}"
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR=target
-  # Two invocations, so the CLI doesn't share the desktop app's feature set.
-  cargo build --frozen --release -p reader-cli
-  cargo build --frozen --release -p reader-desktop --no-default-features --features "${_features}"
+  cargo build --frozen --profile dist -p reader-cli
+  cargo build --frozen --profile dist -p reader-desktop --no-default-features --features "${_features}"
 }
 
 check() {
@@ -100,8 +85,8 @@ package() {
   cd "${_pkgname}"
   local _id=anomaly.darkline
 
-  install -Dm0755 target/release/darkline "${pkgdir}/usr/bin/darkline"
-  install -Dm0755 target/release/reader-desktop "${pkgdir}/usr/bin/darkline-desktop"
+  install -Dm0755 target/dist/darkline "${pkgdir}/usr/bin/darkline"
+  install -Dm0755 target/dist/reader-desktop "${pkgdir}/usr/bin/darkline-desktop"
 
   local _size
   for _size in 16 24 32 36 48 64 128 256 512; do
@@ -111,28 +96,7 @@ package() {
   install -Dm0644 apps/desktop/assets/icon/icon.svg \
     "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${_id}.svg"
 
-  # The desktop entry as scripts/package-linux.sh writes it, translations included.
-  _word() { sed -n "s/^$1 = //p" "crates/i18n/locales/$2.ftl"; }
-  install -dm0755 "${pkgdir}/usr/share/applications"
-  {
-    sed -e 's|@NAME@|Darkline|g' -e "s|@ID@|${_id}|g" -e 's|@EXEC@|darkline-desktop|g' \
-      -e "s|@GENERIC@|$(_word desktop-generic-name en)|" -e "s|@COMMENT@|$(_word setup-tagline en)|" \
-      packaging/linux/app.desktop
-    local _f _tag _loc _g _c
-    for _f in crates/i18n/locales/*.ftl; do
-      _tag=$(basename "${_f}" .ftl)
-      case "${_tag}" in
-        en) continue ;;
-        zh-Hans) _loc=zh_CN ;;
-        zh-Hant) _loc=zh_TW ;;
-        *) _loc=${_tag//-/_} ;;
-      esac
-      _g=$(_word desktop-generic-name "${_tag}")
-      _c=$(_word setup-tagline "${_tag}")
-      [[ -z ${_g} ]] || printf 'GenericName[%s]=%s\n' "${_loc}" "${_g}"
-      [[ -z ${_c} ]] || printf 'Comment[%s]=%s\n' "${_loc}" "${_c}"
-    done
-  } >"${pkgdir}/usr/share/applications/${_id}.desktop"
+  install -Dm0644 "${srcdir}/${_id}.desktop" -t "${pkgdir}/usr/share/applications/"
 
   install -Dm0644 LICENSE-MIT LICENSE-APACHE -t "${pkgdir}/usr/share/licenses/${pkgname}/"
 }

@@ -1,0 +1,18 @@
+Open the menu on a lone Alt tap on Windows only
+
+On Linux, Alt+Tab back into the window reads as a lone Alt tap and
+opens the menu. F10 and the menu button still open it.
+
+diff --git a/apps/desktop/src/keymap.rs b/apps/desktop/src/keymap.rs
+index cabe75c5..d7a6a408 100644
+--- a/apps/desktop/src/keymap.rs
++++ b/apps/desktop/src/keymap.rs
+@@ -806,7 +806,7 @@ const RESERVED: &[(KeyPlatform, &str, Msg)] = &[
+ /// and no pane moved alone by it (a synced split's Alt). True when it opened.
+ pub fn alt_tap(s: &mut App, m: rune::Mods, tx: &mut Tx) -> bool {
+     let before = std::mem::replace(&mut s.last_mods, m);
+-    if KeyPlatform::current() == KeyPlatform::Mac {
++    if KeyPlatform::current() != KeyPlatform::Windows {
+         return false;
+     }
+     let alt_only = rune::Mods { alt: true, ..Default::default() };
