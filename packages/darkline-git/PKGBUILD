@@ -27,7 +27,7 @@ optdepends=(
 )
 provides=("${_pkgname}=${pkgver%%.r*}")
 conflicts=("${_pkgname}")
-options=('!debug')
+options=('!debug' '!lto')
 source=("${_pkgname}::git+https://github.com/anomalyco/darkline.git#branch=dev"
         'alt-tap-windows-only.patch'
         'anomaly.darkline.desktop')
