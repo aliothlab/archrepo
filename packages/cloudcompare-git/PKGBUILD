@@ -21,8 +21,8 @@ _submodules=(
 )
 
 pkgname=cloudcompare-git
-pkgver=r5492.8c5b9e8
-pkgrel=2
+pkgver=r5493.3f625fb
+pkgrel=1
 pkgdesc='3D point cloud and triangular mesh processing software (Qt 6, git version)'
 arch=('x86_64')
 url='https://www.cloudcompare.org'
