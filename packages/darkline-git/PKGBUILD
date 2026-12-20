@@ -1,6 +1,6 @@
 pkgname=darkline-git
 _pkgname=darkline
-pkgver=1.1.1.r0.ge25e23d
+pkgver=1.1.3.r2.g9709f6d
 pkgrel=1
 pkgdesc='Fast local PDF reader, editor and JSON CLI (Wayland-only build)'
 arch=('x86_64')
