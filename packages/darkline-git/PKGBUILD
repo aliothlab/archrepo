@@ -29,10 +29,8 @@ provides=("${_pkgname}=${pkgver%%.r*}")
 conflicts=("${_pkgname}")
 options=('!debug' '!lto')
 source=("${_pkgname}::git+https://github.com/anomalyco/darkline.git#branch=dev"
-        'alt-tap-windows-only.patch'
         'anomaly.darkline.desktop')
 sha256sums=('SKIP'
-            '2b06dc62d75dd66ed19c7b62338a9d465c73ecc1cfd9935ed1ae8734bfcc317f'
             '4c104bf2fa1f1c03c30fd776a5060317e4ca02a9dfc0962879b56e549e105141')
 
 _features='gpu,threads,fs,system-fonts,ocr-native,printing'
@@ -51,8 +49,6 @@ prepare() {
     printf '%s\n' 'x11 is still enabled' >&2
     return 1
   fi
-
-  patch -Np1 -i "${srcdir}/alt-tap-windows-only.patch"
 
   # cargo's new build-dir layout moved test executables out of target/<profile>/deps
   sed -i 's|^    exe\.parent()\.unwrap()\.parent()\.unwrap()\.join(format!("{name}{}", std::env::consts::EXE_SUFFIX))$|    PathBuf::from(env!("CARGO_BIN_EXE_darkline"))|' \
