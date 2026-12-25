@@ -1,0 +1,37 @@
+pkgname=bpfroute-git
+_pkgname=bpfroute
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+pkgdesc='Traffic splitting decided in the kernel by BPF (git)'
+arch=('x86_64')
+url='https://github.com/aliothlab/bpfroute'
+license=('GPL-2.0-only' 'OFL-1.1')
+depends=('glibc' 'libbpf' 'systemd-libs')
+makedepends=('git' 'clang' 'bpf')
+provides=("${_pkgname}=${pkgver%%.r*}")
+conflicts=("${_pkgname}")
+backup=("etc/${_pkgname}/${_pkgname}.conf")
+options=('!debug')
+source=("git+https://github.com/aliothlab/bpfroute.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "${_pkgname}"
+  git describe --long --tags --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+}
+
+build() {
+  cd "${_pkgname}"
+  make
+}
+
+check() {
+  cd "${_pkgname}"
+  make check
+}
+
+package() {
+  cd "${_pkgname}"
+  make DESTDIR="${pkgdir}" install
+  install -Dm644 FONT-LICENSES.txt -t "${pkgdir}/usr/share/licenses/${pkgname}/"
+}

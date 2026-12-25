@@ -1,0 +1,4 @@
+[bpfroute-git]
+source = "git"
+git = "https://github.com/aliothlab/bpfroute.git"
+use_commit = true
