@@ -1,6 +1,5 @@
-pkgname=darkline-git
-_pkgname=darkline
-pkgver=1.5.17.r0.g3ae4ff7
+pkgname=darkline
+pkgver=1.5.18
 pkgrel=1
 pkgdesc='Fast local PDF reader, editor and JSON CLI (Wayland-only build)'
 arch=('x86_64')
@@ -25,23 +24,18 @@ optdepends=(
   'hunspell-en_us: spell checking'
   'sane: local scanners for darkline scan'
 )
-provides=("${_pkgname}=${pkgver%%.r*}")
-conflicts=("${_pkgname}")
+conflicts=("${pkgname}-git")
+replaces=("${pkgname}-git")
 options=('!debug' '!lto')
-source=("${_pkgname}::git+https://github.com/anomalyco/darkline.git#branch=dev"
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/anomalyco/darkline/archive/refs/tags/v${pkgver}.tar.gz"
         'anomaly.darkline.desktop')
-sha256sums=('SKIP'
+sha256sums=('eced4e33552113308be717389be56411469da40bb814e456b3575f28d39b5873'
             '4c104bf2fa1f1c03c30fd776a5060317e4ca02a9dfc0962879b56e549e105141')
 
 _features='gpu,threads,fs,system-fonts,ocr-native,printing'
 
-pkgver() {
-  cd "${_pkgname}"
-  git describe --long --tags --abbrev=7 --match 'v[0-9]*' | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
-}
-
 prepare() {
-  cd "${_pkgname}"
+  cd "${pkgname}-${pkgver}"
 
   sed -i 's/"wayland-csd-title", "windows-media", "x11",/"wayland-csd-title", "windows-media",/' \
     apps/desktop/Cargo.toml
@@ -63,22 +57,26 @@ prepare() {
 }
 
 build() {
-  cd "${_pkgname}"
+  cd "${pkgname}-${pkgver}"
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR=target
+  # The About dialog and logs show the commit, which the tarball only has in its header.
+  READER_COMMIT=$(gzip -dc "${srcdir}/${pkgname}-${pkgver}.tar.gz" | git get-tar-commit-id | cut -c1-10)
+  READER_COMMIT_DATE=$(date -u -r Cargo.lock +%F)
+  export READER_COMMIT READER_COMMIT_DATE
   cargo build --frozen --profile dist -p reader-cli
   cargo build --frozen --profile dist -p reader-desktop --no-default-features --features "${_features}"
 }
 
 check() {
-  cd "${_pkgname}"
+  cd "${pkgname}-${pkgver}"
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR=target
   cargo test --frozen --workspace
 }
 
 package() {
-  cd "${_pkgname}"
+  cd "${pkgname}-${pkgver}"
   local _id=anomaly.darkline
 
   install -Dm0755 target/dist/darkline "${pkgdir}/usr/bin/darkline"

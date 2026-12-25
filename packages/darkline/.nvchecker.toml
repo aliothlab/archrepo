@@ -1,0 +1,5 @@
+[darkline]
+source = "github"
+github = "anomalyco/darkline"
+use_latest_release = true
+prefix = "v"

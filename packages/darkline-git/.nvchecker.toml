@@ -1,5 +1,0 @@
-[darkline-git]
-source = "git"
-git = "https://github.com/anomalyco/darkline.git"
-branch = "dev"
-use_commit = true
