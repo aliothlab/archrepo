@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc='Traffic splitting decided in the kernel by BPF (git)'
 arch=('x86_64')
 url='https://github.com/aliothlab/bpfroute'
-license=('GPL-2.0-only' 'GPL-2.0-or-later' 'OFL-1.1')
+license=('GPL-2.0-or-later' 'OFL-1.1')
 depends=('glibc' 'libbpf' 'openssl' 'systemd-libs')
 makedepends=('git' 'clang' 'bpf')
 provides=("${_pkgname}=${pkgver%%.r*}")
