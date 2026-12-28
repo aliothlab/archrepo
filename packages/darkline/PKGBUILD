@@ -1,5 +1,5 @@
 pkgname=darkline
-pkgver=1.7.0
+pkgver=1.7.7
 pkgrel=1
 pkgdesc='Fast local PDF reader, editor and JSON CLI (Wayland-only build)'
 arch=('x86_64')
@@ -29,7 +29,7 @@ replaces=("${pkgname}-git")
 options=('!debug' '!lto')
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/anomalyco/darkline/archive/refs/tags/v${pkgver}.tar.gz"
         'anomaly.darkline.desktop')
-sha256sums=('ef78316241d676ad49c3784f003f6bf255fc7b2948a84e851018e77cb0e34076'
+sha256sums=('f10113847d2fa1bbdff021bf688df0456839ae81cb2c033e5331476b78967bbe'
             '4c104bf2fa1f1c03c30fd776a5060317e4ca02a9dfc0962879b56e549e105141')
 
 _features='gpu,threads,fs,system-fonts,ocr-native,printing'
