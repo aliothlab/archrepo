@@ -1,6 +1,6 @@
 pkgname=bpfroute-git
 _pkgname=bpfroute
-pkgver=0.2.0.r0.g628a872
+pkgver=0.2.0.r7.g242c2d5
 pkgrel=1
 pkgdesc='Traffic splitting decided in the kernel by BPF (git)'
 arch=('x86_64')
