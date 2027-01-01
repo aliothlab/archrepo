@@ -13,12 +13,37 @@ cd out
 pkgs=(*.pkg.tar.zst)
 ((${#pkgs[@]} + ${#stale[@]})) || { printf 'nothing to publish\n'; exit 0; }
 
+retry() {
+	local delay
+	for delay in 5 10 20; do
+		"$@" && return
+		sleep "$delay"
+	done
+	"$@"
+}
+
+# Puts the uploaded $1.new in place of $1. GitHub cannot overwrite an asset, so
+# $1 is missing between the two requests. Safe to repeat after a failure.
+swap() {
+	local assets old new
+	assets=$(gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.apiUrl)"') || return
+	old=$(awk -v n="$1" '$1 == n { print $2 }' <<<"$assets")
+	new=$(awk -v n="$1.new" '$1 == n { print $2 }' <<<"$assets")
+	[[ -n $new ]] || return 0
+	[[ -z $old ]] || gh api --silent -X DELETE "$old" || return
+	gh api --silent -X PATCH "$new" -f name="$1"
+}
+
 # Whatever the database does not list is deleted from the release below, so a
 # release that already has packages must yield its database before it is touched.
 gh release view "$TAG" >/dev/null 2>&1 ||
 	gh release create "$TAG" --title "$REPO ($TAG)" --notes 'pacman repository, updated by CI.'
 published=$(gh release view "$TAG" --json assets -q '[.assets[].name | select(endswith(".pkg.tar.zst"))] | length')
 if ((published)); then
+	# An earlier run may have stopped inside swap; its .new is then the only copy.
+	orphans=$(gh release view "$TAG" --json assets -q '[.assets[] | select(.state == "uploaded") | .name] as $names |
+		$names[] | select(endswith(".new")) | rtrimstr(".new") | select(IN($names[]) | not)')
+	for f in $orphans; do retry swap "$f"; done
 	gh release download "$TAG" --pattern "$REPO.db" --pattern "$REPO.files" --pattern "$REPO.nvchecker.json"
 	for f in "$REPO.db" "$REPO.files"; do
 		[[ -f $f ]] || { printf '::error::%s is missing from the release\n' "$f"; exit 1; }
@@ -72,9 +97,16 @@ if ((${#take[@]})); then
 	nvtake -c nvtake.toml "${take[@]}"
 fi
 
-meta=("$REPO.db" "$REPO.db.sig" "$REPO.files" "$REPO.files.sig")
+meta=("$REPO.files" "$REPO.files.sig" "$REPO.db" "$REPO.db.sig")
 [[ ! -f $ver ]] || meta+=("$ver")
-gh release upload "$TAG" --clobber "${pkgs[@]}" "${pkgs[@]/%/.sig}" "${meta[@]}"
+
+# Upload everything under a temporary name first, so that a failed upload leaves
+# the published files alone. Packages are swapped in before the database that
+# lists them, and the version record last, so an unfinished run is built again.
+assets=("${pkgs[@]}" "${pkgs[@]/%/.sig}" "${meta[@]}")
+for f in "${assets[@]}"; do ln "$f" "$f.new"; done
+retry gh release upload "$TAG" --clobber "${assets[@]/%/.new}"
+for f in "${assets[@]}"; do retry swap "$f"; done
 
 # The database is the only record of what the repository still offers; anything
 # else on the release is a superseded build.

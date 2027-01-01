@@ -51,9 +51,9 @@ Then `pacman -Syu`.
    package built before it. A package that embeds the build path is rejected;
 3. `publish` signs the artifacts, folds them into the database with
    `repo-add --include-sigs`, drops pkgbases removed from `packages/`, records
-   the published versions with `nvtake`, uploads all of it, deletes release
-   assets the database no longer lists, and commits the `pkgver`/checksum
-   changes back.
+   the published versions with `nvtake`, uploads all of it under temporary names
+   before replacing the published files, deletes release assets the database no
+   longer lists, and commits the `pkgver`/checksum changes back.
 
 `makepkg.conf` is only told where to put things and how much parallelism it has.
 `debug`, `lto` and `strip` keep their Arch defaults; a package that needs
