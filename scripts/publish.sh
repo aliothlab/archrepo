@@ -13,6 +13,18 @@ cd out
 pkgs=(*.pkg.tar.zst)
 ((${#pkgs[@]} + ${#stale[@]})) || { printf 'nothing to publish\n'; exit 0; }
 
+# Whatever the database does not list is deleted from the release below, so a
+# release that already has packages must yield its database before it is touched.
+gh release view "$TAG" >/dev/null 2>&1 ||
+	gh release create "$TAG" --title "$REPO ($TAG)" --notes 'pacman repository, updated by CI.'
+published=$(gh release view "$TAG" --json assets -q '[.assets[].name | select(endswith(".pkg.tar.zst"))] | length')
+if ((published)); then
+	gh release download "$TAG" --pattern "$REPO.db" --pattern "$REPO.files" --pattern "$REPO.nvchecker.json"
+	for f in "$REPO.db" "$REPO.files"; do
+		[[ -f $f ]] || { printf '::error::%s is missing from the release\n' "$f"; exit 1; }
+	done
+fi
+
 export GNUPGHOME=/tmp/gnupg
 install -dm700 "$GNUPGHOME"
 printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --quiet --import
@@ -31,7 +43,6 @@ db=$REPO.db.tar.zst
 files=$REPO.files.tar.zst
 if [[ -f $REPO.db ]]; then mv "$REPO.db" "$db"; fi
 if [[ -f $REPO.files ]]; then mv "$REPO.files" "$files"; fi
-rm -f "$REPO.db.sig" "$REPO.files.sig"
 
 # repo-add never removes, so a split package a rebuild stops producing (a
 # -debug after !debug) lingers; clear rebuilt pkgbases before re-adding them,
@@ -61,8 +72,6 @@ if ((${#take[@]})); then
 	nvtake -c nvtake.toml "${take[@]}"
 fi
 
-gh release view "$TAG" >/dev/null 2>&1 ||
-	gh release create "$TAG" --title "$REPO ($TAG)" --notes 'pacman repository, updated by CI.'
 meta=("$REPO.db" "$REPO.db.sig" "$REPO.files" "$REPO.files.sig")
 [[ ! -f $ver ]] || meta+=("$ver")
 gh release upload "$TAG" --clobber "${pkgs[@]}" "${pkgs[@]/%/.sig}" "${meta[@]}"

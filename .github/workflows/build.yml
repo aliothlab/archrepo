@@ -98,7 +98,6 @@ jobs:
         with:
           pattern: build-*
           merge-multiple: true
-      - run: gh release download "$TAG" --dir out --pattern "$REPO.db" --pattern "$REPO.files" --pattern "$REPO.nvchecker.json" || true
       - run: scripts/publish.sh
         env:
           PACKAGES: ${{ needs.plan.outputs.packages }}
